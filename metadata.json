@@ -1,0 +1,6 @@
+{
+  "name": "Orbital Drift",
+  "description": "One-thumb neon gravity slingshot arcade game with cosmic sectors, unlockable spacecraft skins, and cloud-synced leaderboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

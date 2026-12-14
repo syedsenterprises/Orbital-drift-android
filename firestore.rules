@@ -1,0 +1,174 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSkinId(skinId) {
+      return skinId is string &&
+        skinId in ['nova_dart', 'solar_flare', 'void_wing', 'nebula_prism', 'aether_crown'];
+    }
+
+    function isValidPilotProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userId == request.auth.uid &&
+        data.callsign is string && data.callsign.size() >= 1 && data.callsign.size() <= 24 &&
+        data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 10000000 &&
+        data.bestSector is int && data.bestSector >= 1 && data.bestSector <= 999 &&
+        data.bestCombo is int && data.bestCombo >= 0 && data.bestCombo <= 9999 &&
+        data.stardust is int && data.stardust >= 0 && data.stardust <= 10000000 &&
+        data.totalRuns is int && data.totalRuns >= 0 && data.totalRuns <= 1000000 &&
+        isValidSkinId(data.equippedSkinId) &&
+        data.unlockedSkinIds is list &&
+        data.unlockedSkinIds.size() >= 1 &&
+        data.unlockedSkinIds.size() <= 10 &&
+        data.unlockedSkinIds[0] is string &&
+        data.unlockedSkinIds.hasOnly(['nova_dart', 'solar_flare', 'void_wing', 'nebula_prism', 'aether_crown']) &&
+        data.equippedSkinId in data.unlockedSkinIds &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRunRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userId == request.auth.uid &&
+        data.score is int && data.score >= 0 && data.score <= 10000000 &&
+        data.sector is int && data.sector >= 1 && data.sector <= 999 &&
+        data.maxCombo is int && data.maxCombo >= 0 && data.maxCombo <= 9999 &&
+        data.stardustEarned is int && data.stardustEarned >= 0 && data.stardustEarned <= 500000 &&
+        isValidSkinId(data.skinId) &&
+        data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 86400 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userId == request.auth.uid &&
+        data.callsign is string && data.callsign.size() >= 1 && data.callsign.size() <= 24 &&
+        data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 10000000 &&
+        data.bestSector is int && data.bestSector >= 1 && data.bestSector <= 999 &&
+        data.bestCombo is int && data.bestCombo >= 0 && data.bestCombo <= 9999 &&
+        isValidSkinId(data.skinId) &&
+        data.visibility is string && data.visibility == 'public' &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidPilotProfile(incoming()) &&
+        incoming().keys().hasAll([
+          'userId', 'callsign', 'bestScore', 'bestSector', 'bestCombo',
+          'stardust', 'totalRuns', 'equippedSkinId', 'unlockedSkinIds',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'callsign', 'bestScore', 'bestSector', 'bestCombo',
+          'stardust', 'totalRuns', 'equippedSkinId', 'unlockedSkinIds',
+          'createdAt', 'updatedAt'
+        ]);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidPilotProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Action: RecordRun
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'callsign', 'bestScore', 'bestSector', 'bestCombo', 'stardust', 'totalRuns', 'updatedAt'
+          ]) ||
+          // Action: HangarUpdate
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'stardust', 'equippedSkinId', 'unlockedSkinIds', 'updatedAt'
+          ]) ||
+          // Action: UpdateCallsign
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'callsign', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /runs/{runId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(runId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(runId) &&
+          isValidRunRecord(incoming()) &&
+          incoming().keys().hasAll([
+            'userId', 'score', 'sector', 'maxCombo', 'stardustEarned',
+            'skinId', 'durationSec', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'score', 'sector', 'maxCombo', 'stardustEarned',
+            'skinId', 'durationSec', 'createdAt'
+          ]);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(runId);
+      }
+    }
+
+    match /leaderboard/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) &&
+        (existing().visibility == 'public' || request.auth.uid == userId);
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().keys().hasAll([
+          'userId', 'callsign', 'bestScore', 'bestSector', 'bestCombo',
+          'skinId', 'visibility', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'callsign', 'bestScore', 'bestSector', 'bestCombo',
+          'skinId', 'visibility', 'createdAt', 'updatedAt'
+        ]);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().visibility == existing().visibility &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Action: UpdateLeaderboardRecord
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'callsign', 'bestScore', 'bestSector', 'bestCombo', 'skinId', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+  }
+}

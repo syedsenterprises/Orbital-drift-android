@@ -1,0 +1,194 @@
+{
+  "entities": {
+    "PilotProfile": {
+      "title": "PilotProfile",
+      "description": "Persistent player profile storing high scores, stardust balance, and unlocked spacecraft skins for Orbital Drift.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the pilot."
+        },
+        "callsign": {
+          "type": "string",
+          "description": "Public pilot display name (1 to 24 characters)."
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "Highest arcade score achieved across all runs."
+        },
+        "bestSector": {
+          "type": "integer",
+          "description": "Farthest cosmic sector reached."
+        },
+        "bestCombo": {
+          "type": "integer",
+          "description": "Longest slingshot combo chain achieved."
+        },
+        "stardust": {
+          "type": "integer",
+          "description": "Spendable stardust currency earned during runs."
+        },
+        "totalRuns": {
+          "type": "integer",
+          "description": "Total completed flights."
+        },
+        "equippedSkinId": {
+          "type": "string",
+          "description": "Currently equipped spacecraft skin identifier.",
+          "enum": ["nova_dart", "solar_flare", "void_wing", "nebula_prism", "aether_crown"]
+        },
+        "unlockedSkinIds": {
+          "type": "array",
+          "description": "List of unlocked spacecraft skin IDs (max 10)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() upon profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() upon profile updates."
+        }
+      },
+      "required": [
+        "userId",
+        "callsign",
+        "bestScore",
+        "bestSector",
+        "bestCombo",
+        "stardust",
+        "totalRuns",
+        "equippedSkinId",
+        "unlockedSkinIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RunRecord": {
+      "title": "RunRecord",
+      "description": "Immutable telemetry log for a single completed Orbital Drift flight.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the pilot who completed the run."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Final run score."
+        },
+        "sector": {
+          "type": "integer",
+          "description": "Highest cosmic sector reached in this run."
+        },
+        "maxCombo": {
+          "type": "integer",
+          "description": "Highest slingshot multiplier chain in this run."
+        },
+        "stardustEarned": {
+          "type": "integer",
+          "description": "Stardust collected in this run."
+        },
+        "skinId": {
+          "type": "string",
+          "description": "Spacecraft skin equipped during this run.",
+          "enum": ["nova_dart", "solar_flare", "void_wing", "nebula_prism", "aether_crown"]
+        },
+        "durationSec": {
+          "type": "integer",
+          "description": "Flight duration in seconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() when run was saved."
+        }
+      },
+      "required": [
+        "userId",
+        "score",
+        "sector",
+        "maxCombo",
+        "stardustEarned",
+        "skinId",
+        "durationSec",
+        "createdAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public competitive high-score record per pilot containing no PII.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the pilot."
+        },
+        "callsign": {
+          "type": "string",
+          "description": "Pilot callsign shown on the leaderboard."
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "Highest verified run score."
+        },
+        "bestSector": {
+          "type": "integer",
+          "description": "Farthest cosmic sector reached."
+        },
+        "bestCombo": {
+          "type": "integer",
+          "description": "Highest combo multiplier achieved."
+        },
+        "skinId": {
+          "type": "string",
+          "description": "Equipped spacecraft skin badge.",
+          "enum": ["nova_dart", "solar_flare", "void_wing", "nebula_prism", "aether_crown"]
+        },
+        "visibility": {
+          "type": "string",
+          "description": "Explicit visibility scope for secure list queries.",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on entry creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on score update."
+        }
+      },
+      "required": [
+        "userId",
+        "callsign",
+        "bestScore",
+        "bestSector",
+        "bestCombo",
+        "skinId",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PilotProfile" },
+      "description": "Private pilot profile storing stats, stardust balance, and unlocked spacecraft skins."
+    },
+    "/users/{userId}/runs/{runId}": {
+      "schema": { "$ref": "#/entities/RunRecord" },
+      "description": "User-scoped flight history log of completed Orbital Drift runs."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Global pilot leaderboard indexed by pilot UID, filtered by visibility == 'public'."
+    }
+  }
+}
